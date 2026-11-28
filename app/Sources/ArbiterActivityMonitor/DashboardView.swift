@@ -166,6 +166,7 @@ struct DashboardView: View {
         case .processes: ProcessesView(store: store)
         case .workloads: WorkloadsView(store: store)
         case .models: ModelsView(store: store)
+        case .machines: MachinesView(store: store, width: width)
         case .history:
             if let date=store.replayDate {
                 HStack {Label("Event replay · \(date.formatted()) · ±2 minutes",systemImage:"clock.arrow.circlepath");Spacer();Button("Return to live") {store.replayDate=nil;store.range=900}}

@@ -16,7 +16,7 @@ struct MonitorEvent: Identifiable, Codable {
 }
 
 enum Destination: String, CaseIterable, Identifiable {
-    case overview = "Overview", cpu = "CPU", gpu = "GPU", memory = "Memory", storage = "Storage", network = "Network", battery = "Battery", thermals = "Thermals", processes = "Processes", workloads = "Workloads", models = "Models", history = "History", alerts = "Alerts", settings = "Settings"
+    case overview = "Overview", cpu = "CPU", gpu = "GPU", memory = "Memory", storage = "Storage", network = "Network", battery = "Battery", thermals = "Thermals", processes = "Processes", workloads = "Workloads", models = "Models", machines = "Machines", history = "History", alerts = "Alerts", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -31,6 +31,7 @@ enum Destination: String, CaseIterable, Identifiable {
         case .processes: "list.bullet.rectangle"
         case .workloads: "point.3.connected.trianglepath.dotted"
         case .models: "gauge.with.dots.needle.50percent"
+        case .machines: "rectangle.split.2x1"
         case .history: "chart.xyaxis.line"
         case .alerts: "bell"
         case .settings: "slider.horizontal.3"
@@ -182,6 +183,18 @@ final class MonitorStore {
     }
 
     private(set) var workloads: [Workload] = []
+
+    // Second Mac, read from the ComfyUI it already runs, through a tunnel ending on this Mac's loopback.
+    var remoteName = UserDefaults.standard.string(forKey: "remoteName") ?? "M5 Max" { didSet { if persistPreferences { UserDefaults.standard.set(remoteName, forKey: "remoteName") } } }
+    var remotePort = UserDefaults.standard.object(forKey: "remotePort") as? Int ?? 8188 { didSet { if persistPreferences { UserDefaults.standard.set(remotePort, forKey: "remotePort") } } }
+    var remote: ComfyStatus?
+    var remoteError: ComfyError?
+    var remoteHistory: [ComfyStatus] = []
+    var remoteJobs: [ComfyJob] = []
+    var remoteCurrentJob: Date?
+    @ObservationIgnored var remoteTracker = ComfyJobTracker()
+    @ObservationIgnored var remoteTask: Task<Void, Never>?
+    @ObservationIgnored let comfyMonitor = ComfyMonitor()
 
     // Process control: a pending confirmation and the last outcome shown on screen.
     var quitRequest: QuitRequest?

@@ -59,6 +59,39 @@ extension MonitorStore {
         }
     }
 
+    // MARK: Second Mac (via ComfyUI)
+
+    /// One read of the tunnelled ComfyUI. Only `/system_stats` and `/queue` are requested.
+    func sampleRemote() async {
+        guard (1...65535).contains(remotePort) else { remoteError = .notConnected; return }
+        switch await comfyMonitor.sample(port: UInt16(remotePort)) {
+        case .success(let status):
+            remote = status; remoteError = nil
+            remoteHistory.append(status)
+            if remoteHistory.count > 360 { remoteHistory.removeFirst(remoteHistory.count - 360) }
+            let finished = remoteTracker.update(running: status.runningIDs, at: status.date)
+            remoteJobs = Array((remoteJobs + finished).suffix(20))
+            remoteCurrentJob = remoteTracker.current?.since
+        case .failure(let error):
+            remoteError = error; remoteCurrentJob = nil
+            remoteTracker = ComfyJobTracker()
+        }
+    }
+
+    /// Polls every 5 seconds while the Machines page is open and the window is active; stops otherwise.
+    func startRemotePolling() {
+        guard remoteTask == nil else { return }
+        remoteTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.active && !self.paused { await self.sampleRemote() }
+                do { try await Task.sleep(for: .seconds(self.active ? 5 : 15)) } catch { return }
+            }
+        }
+    }
+
+    func stopRemotePolling() { remoteTask?.cancel(); remoteTask = nil }
+
     // MARK: Local LLM benchmark
 
     func probeRuntimes() async {

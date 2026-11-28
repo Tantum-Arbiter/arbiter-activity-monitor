@@ -39,6 +39,7 @@ enum Launcher {
             if let i=arguments.firstIndex(of:"--destination"),arguments.indices.contains(i+1),let page=Destination.allCases.first(where:{$0.rawValue.lowercased()==arguments[i+1].lowercased()}) {
                 store.destination=page
                 if page == .models {store.benchmarkRuns=await store.benchmarkStore.load();await store.probeRuntimes()}
+                if page == .machines {for _ in 0..<3 {await store.sampleRemote();try? await Task.sleep(for:.seconds(1))}}
             }
             if let i=arguments.firstIndex(of:"--session"),arguments.indices.contains(i+1) {store.selectedSessionID=store.sessions.first {$0.id.hasPrefix(arguments[i+1])}?.id}
             // --inspect renders the session inspector for the selected (or first process-linked) session instead of the dashboard.
